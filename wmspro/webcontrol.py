@@ -25,7 +25,9 @@ from .const import (
 
 
 class WebControlPro:
-    def __init__(self, host: str, session: ClientSession, persist: Optional[str] = None) -> None:
+    def __init__(
+        self, host: str, session: ClientSession, persist: Optional[str] = None
+    ) -> None:
         self._common_lock = asyncio.Lock()
         self._status_lock = asyncio.Lock()
         self._status_wait = 0.5
@@ -49,7 +51,9 @@ class WebControlPro:
         }
         data.update(kwargs)
         async with self._common_lock:
-            async with self._session.post(url=self._control, json=data, timeout=5) as response:
+            async with self._session.post(
+                url=self._control, json=data, timeout=5
+            ) as response:
                 return await response.json()
 
     async def _ping(self) -> Any:
@@ -67,7 +71,8 @@ class WebControlPro:
                 await asyncio.sleep(self._status_wait - elapsed_time)
             try:
                 return await self._commonCommand(
-                    WMS_WebControl_pro_API_command_getStatus, destinations=[destinationId]
+                    WMS_WebControl_pro_API_command_getStatus,
+                    destinations=[destinationId],
                 )
             finally:
                 self._status_last = time.monotonic()
