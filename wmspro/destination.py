@@ -86,18 +86,23 @@ class Destination:
 
     # --- Public methods ---
 
-    async def refresh(self) -> bool:
+    async def refresh(self, retries=3, retry_interval=1, retry_errors=[0x50005]) -> bool:
         for action in self._actions.values():
             await action.sync()
 
-        for _ in range(3):
+        for _ in range(retries):
             status = await self._control._getStatus(self._id)
             if not status:
                 _LOGGER.warning("Failed to get status for %s (%s)", self, self._id)
                 return False
-            if "errors" in status and 0x50005 in status["errors"]:
-                await asyncio.sleep(1)
+            errors = status.get("errors", []) or []
+            if any(err in retry_errors for err in errors):
+                _LOGGER.warning("Retryable errors for %s (%s): %s", self, self._id, errors)
+                await asyncio.sleep(retry_interval)
                 continue
+            if errors:
+                _LOGGER.warning("Errors for %s (%s): %s", self, self._id, errors)
+                return False
             self._status = status
             if "details" not in self._status:
                 _LOGGER.warning("No details in status for %s (%s)", self, self._id)
@@ -105,7 +110,7 @@ class Destination:
             break
         else:
             _LOGGER.warning(
-                "Failed to get status for %s (%s) after 3 retries", self, self._id
+                "Failed to get status for %s (%s) after %s retries", self, self._id, retries
             )
             return False
 
