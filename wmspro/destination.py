@@ -236,9 +236,9 @@ class Destination:
                 actionType is None or actionType == action.actionType
             ):
                 return action
+
         raise NotImplementedError(
-            "Failed to find action with description %s and type %s in %s (%s)"
-            % (
+            "Failed to find action with description {!s} and type {!s} in {!s} ({!s})".format(
                 actionDescription.name if actionDescription else "*",
                 actionType.name if actionType else "*",
                 self,
