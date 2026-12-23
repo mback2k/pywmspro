@@ -4,7 +4,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Optional
+from typing import Any
 
 from aiohttp import ClientSession
 
@@ -28,7 +28,7 @@ from .scene import Scene
 
 class WebControlPro:
     def __init__(
-        self, host: str, session: ClientSession, persist: Optional[str] = None
+        self, host: str, session: ClientSession, persist: str | None = None
     ) -> None:
         self._common_lock = asyncio.Lock()
         self._status_lock = asyncio.Lock()
@@ -52,11 +52,10 @@ class WebControlPro:
             "source": WMS_WebControl_pro_API_source,
         }
         data.update(kwargs)
-        async with self._common_lock:
-            async with self._session.post(
-                url=self._control, json=data, timeout=5
-            ) as response:
-                return await response.json()
+        async with self._common_lock, self._session.post(
+            url=self._control, json=data, timeout=5
+        ) as response:
+            return await response.json()
 
     async def _ping(self) -> Any:
         return await self._commonCommand(WMS_WebControl_pro_API_command_ping)

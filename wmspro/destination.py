@@ -2,7 +2,6 @@ import asyncio
 import logging
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Optional
 
 from .action import Action
 from .const import (
@@ -71,7 +70,7 @@ class Destination:
         return self._drivingCause
 
     @property
-    def room(self) -> Optional[Room]:
+    def room(self) -> Room | None:
         for room in self._control.rooms.values():
             if self._id in room._destination_ids:
                 return room
@@ -218,7 +217,7 @@ class Destination:
     def hasAction(
         self,
         actionDescription: WMS_WebControl_pro_API_actionDescription,
-        actionType: Optional[WMS_WebControl_pro_API_actionType] = None,
+        actionType: WMS_WebControl_pro_API_actionType | None = None,
     ) -> bool:
         for action in self._actions.values():
             if action.actionDescription == actionDescription and (
@@ -230,7 +229,7 @@ class Destination:
     def action(
         self,
         actionDescription: WMS_WebControl_pro_API_actionDescription,
-        actionType: Optional[WMS_WebControl_pro_API_actionType] = None,
+        actionType: WMS_WebControl_pro_API_actionType | None = None,
     ) -> Action:
         for action in self._actions.values():
             if action.actionDescription == actionDescription and (

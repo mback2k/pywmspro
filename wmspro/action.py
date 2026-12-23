@@ -103,8 +103,7 @@ class Action:
     def __getattr__(self, name: str) -> Any:
         if name in self._overwrites:
             return self._overwrites[name]
-        if name.startswith("wms__"):
-            name = name[5:]
+        name = name.removeprefix("wms__")
         return self._attrs.get(name)
 
     def __getitem__(self, name: str) -> Any:

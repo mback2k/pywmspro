@@ -1,7 +1,7 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 diag = {}
 
