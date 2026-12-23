@@ -1,0 +1,65 @@
+{
+  "command": "getConfiguration",
+  "protocolVersion": "1.0.0",
+  "destinations": [
+    {
+      "id": 45319,
+      "animationType": 3,
+      "names": ["Lamellen", "", "", ""],
+      "actions": [
+        {
+          "id": 0,
+          "actionType": 0,
+          "actionDescription": 2,
+          "minValue": 0,
+          "maxValue": 100
+        },
+        {
+          "id": 6,
+          "actionType": 2,
+          "actionDescription": 3,
+          "minValue": -127,
+          "maxValue": 127
+        },
+        {
+          "id": 16,
+          "actionType": 6,
+          "actionDescription": 12
+        },
+        {
+          "id": 22,
+          "actionType": 8,
+          "actionDescription": 13
+        }
+      ]
+    },
+    {
+      "id": 108546,
+      "animationType": 6,
+      "names": ["Licht Traverse", "", "", ""],
+      "actions": [
+        {
+          "id": 0,
+          "actionType": 0,
+          "actionDescription": 8,
+          "minValue": 0,
+          "maxValue": 100
+        },
+        {
+          "id": 20,
+          "actionType": 4,
+          "actionDescription": 6
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": 47875,
+      "name": "Terrasse",
+      "destinations": [45319, 108546],
+      "scenes": []
+    }
+  ],
+  "scenes": []
+}
