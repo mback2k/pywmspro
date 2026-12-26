@@ -23,8 +23,9 @@ from wmspro.webcontrol import WebControlPro
 
 
 class FakeResponse:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self.payload = payload
+        self.status = status_code
 
     async def __aenter__(self):
         return self
@@ -36,15 +37,20 @@ class FakeResponse:
     async def json(self):
         return self.payload
 
+    def raise_for_status(self):
+        if self.status >= 400:
+            raise RuntimeError(f"HTTP {self.status}")
+
 
 class FakeSession:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self.payload = payload
+        self.status_code = status_code
         self.calls = []
 
     def post(self, **kwargs):
         self.calls.append(kwargs)
-        return FakeResponse(self.payload)
+        return FakeResponse(self.payload, self.status_code)
 
 
 class WebControlTests(unittest.TestCase):
@@ -122,6 +128,18 @@ class WebControlAsyncTests(unittest.IsolatedAsyncioTestCase):
             cast(ClientSession, FakeSession({"status": 1})),
         )
         self.assertFalse(await control.ping())
+
+    async def test_ping_rejects_http_error_response(self):
+        control = WebControlPro(
+            "webcontrol",
+            cast(
+                ClientSession,
+                FakeSession({"status": 0}, status_code=503),
+            ),
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
+            await control.ping()
 
     async def test_private_commands_use_expected_command_names(self):
         session = FakeSession({"ok": True})
