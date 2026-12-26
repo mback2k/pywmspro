@@ -105,7 +105,10 @@ class Destination:
                 return False
 
             errors = status.get("errors", []) or []
-            if any(err in retry_errors for err in errors) and attempt + 1 < retries:
+            only_retryable_errors = bool(errors) and all(
+                err in retry_errors for err in errors
+            )
+            if only_retryable_errors and attempt + 1 < retries:
                 _LOGGER.warning(
                     "Retryable errors for %s (%s): %s", self, self._id, errors
                 )
@@ -117,9 +120,20 @@ class Destination:
             self._status = status
 
             if errors:
-                _LOGGER.error(
-                    "Non-retryable errors for %s (%s): %s", self, self._id, errors
-                )
+                if only_retryable_errors:
+                    _LOGGER.warning(
+                        "Retryable errors remain for %s (%s): %s",
+                        self,
+                        self._id,
+                        errors,
+                    )
+                else:
+                    _LOGGER.error(
+                        "Non-retryable errors for %s (%s): %s",
+                        self,
+                        self._id,
+                        errors,
+                    )
                 return False
 
             details = status.get("details")

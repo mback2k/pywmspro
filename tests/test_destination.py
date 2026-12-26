@@ -134,6 +134,28 @@ class DestinationRefreshTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await destination.refresh())
         self.assertEqual(destination.status["errors"], [123])
 
+    async def test_mixed_retryable_and_non_retryable_errors_do_not_retry(self):
+        control = FakeControl(status={"errors": [0x50005, 123]})
+        control._getStatus.side_effect = [
+            {"errors": [0x50005, 123]},
+            {
+                "details": [
+                    {
+                        "destinationId": 1,
+                        "data": {"productData": []},
+                    }
+                ]
+            },
+        ]
+        destination = Destination(control, 1, ["Test"], [], 0)
+
+        with patch("wmspro.destination.asyncio.sleep", new_callable=AsyncMock) as sleep:
+            self.assertFalse(await destination.refresh(retries=2, retry_interval=0))
+
+        self.assertEqual(control._getStatus.await_count, 1)
+        sleep.assert_not_awaited()
+        self.assertEqual(destination.status["errors"], [0x50005, 123])
+
     async def test_unknown_driving_cause_maps_to_unknown(self):
         status = {
             "details": [
