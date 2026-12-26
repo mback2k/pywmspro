@@ -131,6 +131,22 @@ class WebControlAsyncTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(await control.ping())
 
+    async def test_ping_rejects_malformed_payloads(self):
+        for payload in (
+            None,
+            [],
+            {},
+            {"status": None},
+            {"status": "0"},
+            {"status": True},
+        ):
+            with self.subTest(payload=payload):
+                control = WebControlPro(
+                    "webcontrol",
+                    cast(ClientSession, FakeSession(payload)),
+                )
+                self.assertFalse(await control.ping())
+
     async def test_ping_rejects_http_error_response(self):
         control = WebControlPro(
             "webcontrol",

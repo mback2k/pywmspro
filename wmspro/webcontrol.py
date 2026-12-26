@@ -110,7 +110,10 @@ class WebControlPro:
 
     async def ping(self) -> bool:
         ping = await self._ping()
-        return ping["status"] == 0
+        if not isinstance(ping, Mapping):
+            return False
+        status = ping.get("status")
+        return type(status) is int and status == 0
 
     async def refresh(self) -> None:
         config = await self._getConfiguration()
