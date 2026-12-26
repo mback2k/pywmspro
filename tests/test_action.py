@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -211,6 +212,52 @@ class ActionAsyncTests(unittest.IsolatedAsyncioTestCase):
             await reloaded.sync()
             self.assertEqual(reloaded.minValue, 10)
             self.assertFalse(reloaded._needs_load)
+
+    async def test_in_memory_change_not_overwritten_by_disk_on_sync(self):
+        """A value set in memory before sync() must survive sync()."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            action_dir = root / "7"
+            action_dir.mkdir()
+            # Simulate previously saved overrides. maxValue is only present on
+            # disk, so the test also proves the file is actually read.
+            (action_dir / "3.json").write_text(
+                json.dumps({"overwrites": {"minValue": 10, "maxValue": 90}})
+            )
+
+            control = SimpleNamespace(
+                _persist=root,
+                _action=lambda **kwargs: kwargs,
+                host="webcontrol",
+            )
+            destination = SimpleNamespace(
+                id=7,
+                host="webcontrol",
+                _persist=root / "7",
+                _control=control,
+            )
+            action = Action(
+                destination,
+                id=3,
+                actionType=0,
+                actionDescription=8,
+                minValue=0,
+                maxValue=100,
+            )
+            # User changes the override before the first sync
+            action["minValue"] = 20
+
+            await action.sync()
+
+            # In-memory change must take priority over the disk value
+            self.assertEqual(action.minValue, 20)
+            # Disk-only override must have been loaded and merged in
+            self.assertEqual(action.maxValue, 90)
+
+            # The new value must also be persisted to disk
+            persisted = json.loads((action_dir / "3.json").read_text())
+            self.assertEqual(persisted["overwrites"]["minValue"], 20)
+            self.assertEqual(persisted["overwrites"]["maxValue"], 90)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,11 @@ class Action:
     async def _load_persists(self) -> None:
         if self._persist and self._persist.exists():
             async with aiofiles.open(self._persist, mode="r") as f:
-                self._overwrites = json.loads(await f.read()).get("overwrites", {})
+                disk_overwrites = json.loads(await f.read()).get("overwrites", {})
+            # Merge disk values with existing in-memory changes, preferring
+            # in-memory values so that changes made before the first sync
+            # are not lost.
+            self._overwrites = {**disk_overwrites, **self._overwrites}
 
     async def _save_persists(self) -> None:
         if self._persist:
