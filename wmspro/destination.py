@@ -29,6 +29,7 @@ class Destination:
         self._unknownProducts = {}
         self._heartbeatError = None
         self._blocking = None
+        self._available = False
         self._status = {}
 
     def __str__(self) -> str:
@@ -78,7 +79,7 @@ class Destination:
 
     @property
     def available(self) -> bool:
-        return not (self._heartbeatError or self._blocking)
+        return self._available and not (self._heartbeatError or self._blocking)
 
     @property
     def status(self) -> Mapping:
@@ -94,6 +95,9 @@ class Destination:
     ) -> bool:
         if retries < 1:
             raise ValueError("retries must be at least 1")
+
+        # Mark the destination as unavailable before attempting to refresh its status.
+        self._available = False
 
         for action in self._actions.values():
             await action.sync()
@@ -151,7 +155,6 @@ class Destination:
             )
             return False
 
-        refreshed = False
         for detail in self._status.get("details", []):
             if not isinstance(detail, dict):
                 _LOGGER.warning(
@@ -165,9 +168,6 @@ class Destination:
             if detail.get("destinationId") != self._id or "data" not in detail:
                 continue
 
-            # Mark the destination as refreshed since we found a detail record
-            refreshed = True
-
             data = detail["data"]
             if not isinstance(data, dict):
                 _LOGGER.warning(
@@ -177,6 +177,9 @@ class Destination:
                     data,
                 )
                 continue
+
+            # Mark the destination as available since we have valid data.
+            self._available = True
 
             if "drivingCause" in data:
                 try:
@@ -226,7 +229,7 @@ class Destination:
                 )
                 self._unknownProducts[actionId] = product
 
-        return refreshed
+        return self._available
 
     def hasAction(
         self,

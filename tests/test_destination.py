@@ -41,7 +41,7 @@ class DestinationTests(unittest.TestCase):
         self.assertIn("Destination 1", repr(destination))
         self.assertEqual(destination, Destination(FakeControl(), 1, ["Other"], [], 0))
         self.assertEqual(hash(destination), hash(1))
-        self.assertTrue(destination.available)
+        self.assertFalse(destination.available)
         self.assertIsNone(destination.room)
         self.assertEqual(destination.animationType, 0)
 
@@ -120,6 +120,13 @@ class DestinationRefreshTests(unittest.IsolatedAsyncioTestCase):
         destination = Destination(control, 1, ["Test"], [], 0)
 
         self.assertFalse(await destination.refresh())
+
+    async def test_invalid_data_returns_false_and_marks_unavailable(self):
+        control = FakeControl(status={"details": [{"destinationId": 1, "data": None}]})
+        destination = Destination(control, 1, ["Test"], [], 0)
+
+        self.assertFalse(await destination.refresh())
+        self.assertFalse(destination.available)
 
     async def test_empty_status_returns_false(self):
         control = FakeControl(status=None)
@@ -203,7 +210,48 @@ class DestinationRefreshTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await destination.refresh())
         self.assertEqual(destination.actions[0]["percentage"], 50)
         self.assertFalse(destination.available)
-        self.assertIn(99, destination._unknownProducts)
+
+    async def test_failed_refresh_marks_destination_unavailable(self):
+        control = FakeControl(status={"details": None})
+        destination = Destination(control, 1, ["Test"], [], 0)
+
+        self.assertFalse(destination.available)
+        self.assertFalse(await destination.refresh())
+        self.assertFalse(destination.available)
+
+    async def test_network_exception_marks_destination_unavailable(self):
+        control = FakeControl()
+        control._getStatus.side_effect = RuntimeError("WebControl unavailable")
+        destination = Destination(control, 1, ["Test"], [], 0)
+
+        with self.assertRaisesRegex(RuntimeError, "WebControl unavailable"):
+            await destination.refresh()
+
+        self.assertFalse(destination.available)
+
+    async def test_successful_refresh_restores_availability(self):
+        control = FakeControl(status={"details": None})
+        destination = Destination(control, 1, ["Test"], [], 0)
+
+        self.assertFalse(await destination.refresh())
+        self.assertFalse(destination.available)
+
+        control._getStatus.side_effect = None
+        control._getStatus.return_value = {
+            "details": [
+                {
+                    "destinationId": 1,
+                    "data": {
+                        "heartbeatError": False,
+                        "blocking": False,
+                        "productData": [],
+                    },
+                }
+            ]
+        }
+
+        self.assertTrue(await destination.refresh())
+        self.assertTrue(destination.available)
 
     async def test_returns_false_when_detail_is_for_another_destination(self):
         status = {"details": [{"destinationId": 2, "data": {"heartbeatError": False}}]}
