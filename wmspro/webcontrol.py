@@ -6,7 +6,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from aiohttp import ClientSession
+from aiohttp import ClientSession, ClientTimeout
 
 from .const import (
     WMS_WebControl_pro_API_actionDescription,
@@ -54,7 +54,11 @@ class WebControlPro:
         data.update(kwargs)
         async with (
             self._common_lock,
-            self._session.post(url=self._control, json=data, timeout=5) as response,
+            self._session.post(
+                url=self._control,
+                json=data,
+                timeout=ClientTimeout(total=5),
+            ) as response,
         ):
             response.raise_for_status()
             return await response.json()

@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import cast
 from unittest.mock import patch
 
-from aiohttp import ClientSession
+from aiohttp import ClientSession, ClientTimeout
 
 from wmspro.const import (
     WMS_WebControl_pro_API_actionDescription,
@@ -114,7 +114,9 @@ class WebControlAsyncTests(unittest.IsolatedAsyncioTestCase):
                 "extra": True,
             },
         )
-        self.assertEqual(session.calls[0]["timeout"], 5)
+        timeout = session.calls[0]["timeout"]
+        self.assertIsInstance(timeout, ClientTimeout)
+        self.assertEqual(timeout.total, 5)
 
     async def test_ping_success_and_failure(self):
         control = WebControlPro(
