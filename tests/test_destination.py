@@ -76,6 +76,31 @@ class DestinationTests(unittest.TestCase):
 
 
 class DestinationRefreshTests(unittest.IsolatedAsyncioTestCase):
+    async def test_keeps_availability_while_status_request_is_in_progress(self):
+        control = FakeControl()
+        destination = Destination(control, 1, ["Test"], [], 0)
+        destination._available = True
+
+        async def get_status(_):
+            self.assertTrue(destination.available)
+            return {
+                "details": [
+                    {
+                        "destinationId": 1,
+                        "data": {
+                            "heartbeatError": False,
+                            "blocking": False,
+                            "productData": [],
+                        },
+                    }
+                ]
+            }
+
+        control._getStatus = get_status
+
+        self.assertTrue(await destination.refresh())
+        self.assertTrue(destination.available)
+
     async def test_retryable_errors_do_not_sleep_after_last_attempt(self):
         control = FakeControl(status={"errors": [0x50005]})
         destination = Destination(control, 1, ["Test"], [], 0)
@@ -223,6 +248,7 @@ class DestinationRefreshTests(unittest.IsolatedAsyncioTestCase):
         control = FakeControl()
         control._getStatus.side_effect = RuntimeError("WebControl unavailable")
         destination = Destination(control, 1, ["Test"], [], 0)
+        destination._available = True
 
         with self.assertRaisesRegex(RuntimeError, "WebControl unavailable"):
             await destination.refresh()

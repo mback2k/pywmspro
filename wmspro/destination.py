@@ -96,140 +96,148 @@ class Destination:
         if retries < 1:
             raise ValueError("retries must be at least 1")
 
-        # Mark the destination as unavailable before attempting to refresh its status.
-        self._available = False
+        # Keep the last known availability until the refresh outcome is known.
+        refresh_succeeded = False
+        try:
+            for action in self._actions.values():
+                await action.sync()
 
-        for action in self._actions.values():
-            await action.sync()
-
-        for attempt in range(retries):
-            status = await self._control._getStatus(self._id)
-            if not status:
-                _LOGGER.warning("Failed to get status for %s (%s)", self, self._id)
-                return False
-
-            errors = status.get("errors", []) or []
-            only_retryable_errors = bool(errors) and all(
-                err in retry_errors for err in errors
-            )
-            if only_retryable_errors and attempt + 1 < retries:
-                _LOGGER.warning(
-                    "Retryable errors for %s (%s): %s", self, self._id, errors
-                )
-                await asyncio.sleep(retry_interval)
-                continue
-
-            # Update the internal status with the latest retrieved status,
-            # including any errors and details retrieved from the status.
-            self._status = status
-
-            if errors:
-                if only_retryable_errors:
+            for attempt in range(retries):
+                status = await self._control._getStatus(self._id)
+                if not status:
                     _LOGGER.warning(
-                        "Retryable errors remain for %s (%s): %s",
-                        self,
-                        self._id,
-                        errors,
+                        "Failed to get status for %s (%s)", self, self._id
                     )
-                else:
-                    _LOGGER.error(
-                        "Non-retryable errors for %s (%s): %s",
-                        self,
-                        self._id,
-                        errors,
+                    return False
+
+                errors = status.get("errors", []) or []
+                only_retryable_errors = bool(errors) and all(
+                    err in retry_errors for err in errors
+                )
+                if only_retryable_errors and attempt + 1 < retries:
+                    _LOGGER.warning(
+                        "Retryable errors for %s (%s): %s", self, self._id, errors
                     )
+                    await asyncio.sleep(retry_interval)
+                    continue
+
+                # Update the internal status with the latest retrieved status,
+                # including any errors and details retrieved from the status.
+                self._status = status
+
+                if errors:
+                    if only_retryable_errors:
+                        _LOGGER.warning(
+                            "Retryable errors remain for %s (%s): %s",
+                            self,
+                            self._id,
+                            errors,
+                        )
+                    else:
+                        _LOGGER.error(
+                            "Non-retryable errors for %s (%s): %s",
+                            self,
+                            self._id,
+                            errors,
+                        )
+                    return False
+
+                details = status.get("details")
+                if not isinstance(details, list):
+                    _LOGGER.warning(
+                        "No details in status for %s (%s)", self, self._id
+                    )
+                    return False
+
+                break
+            else:
+                _LOGGER.warning(
+                    "Failed to get status for %s (%s) after %s retries",
+                    self,
+                    self._id,
+                    retries,
+                )
                 return False
 
-            details = status.get("details")
-            if not isinstance(details, list):
-                _LOGGER.warning("No details in status for %s (%s)", self, self._id)
-                return False
-
-            break
-        else:
-            _LOGGER.warning(
-                "Failed to get status for %s (%s) after %s retries",
-                self,
-                self._id,
-                retries,
-            )
-            return False
-
-        for detail in self._status.get("details", []):
-            if not isinstance(detail, dict):
-                _LOGGER.warning(
-                    "Invalid detail in status for %s (%s): %s",
-                    self,
-                    self._id,
-                    detail,
-                )
-                continue
-
-            if detail.get("destinationId") != self._id or "data" not in detail:
-                continue
-
-            data = detail["data"]
-            if not isinstance(data, dict):
-                _LOGGER.warning(
-                    "Invalid data in status for %s (%s): %s",
-                    self,
-                    self._id,
-                    data,
-                )
-                continue
-
-            # Mark the destination as available since we have valid data.
-            self._available = True
-
-            if "drivingCause" in data:
-                try:
-                    self._drivingCause = WMS_WebControl_pro_API_drivingCause(
-                        data["drivingCause"]
+            for detail in self._status.get("details", []):
+                if not isinstance(detail, dict):
+                    _LOGGER.warning(
+                        "Invalid detail in status for %s (%s): %s",
+                        self,
+                        self._id,
+                        detail,
                     )
-                except (TypeError, ValueError):
-                    self._drivingCause = WMS_WebControl_pro_API_drivingCause.Unknown
+                    continue
 
-            if "heartbeatError" in data:
-                self._heartbeatError = data["heartbeatError"]
+                if detail.get("destinationId") != self._id or "data" not in detail:
+                    continue
 
-            if "blocking" in data:
-                self._blocking = data["blocking"]
+                data = detail["data"]
+                if not isinstance(data, dict):
+                    _LOGGER.warning(
+                        "Invalid data in status for %s (%s): %s",
+                        self,
+                        self._id,
+                        data,
+                    )
+                    continue
 
-            productData = data.get("productData", [])
-            if not isinstance(productData, list):
-                _LOGGER.warning(
-                    "Invalid productData in status for %s (%s): %s",
-                    self,
-                    self._id,
-                    productData,
-                )
-                continue
+                # Mark the destination as available since we have valid data.
+                refresh_succeeded = True
 
-            for product in productData:
-                if not isinstance(product, dict):
+                if "drivingCause" in data:
+                    try:
+                        self._drivingCause = WMS_WebControl_pro_API_drivingCause(
+                            data["drivingCause"]
+                        )
+                    except (TypeError, ValueError):
+                        self._drivingCause = (
+                            WMS_WebControl_pro_API_drivingCause.Unknown
+                        )
+
+                if "heartbeatError" in data:
+                    self._heartbeatError = data["heartbeatError"]
+
+                if "blocking" in data:
+                    self._blocking = data["blocking"]
+
+                productData = data.get("productData", [])
+                if not isinstance(productData, list):
                     _LOGGER.warning(
                         "Invalid productData in status for %s (%s): %s",
                         self,
                         self._id,
-                        product,
+                        productData,
                     )
                     continue
 
-                actionId = product.get("actionId")
-                value = product.get("value")
-                if actionId in self._actions and isinstance(value, dict):
-                    self._actions[actionId]._update_params(value)
-                    continue
+                for product in productData:
+                    if not isinstance(product, dict):
+                        _LOGGER.warning(
+                            "Invalid productData in status for %s (%s): %s",
+                            self,
+                            self._id,
+                            product,
+                        )
+                        continue
 
-                _LOGGER.warning(
-                    "Unknown actionId %s in productData for %s (%s)",
-                    actionId,
-                    self,
-                    self._id,
-                )
-                self._unknownProducts[actionId] = product
+                    actionId = product.get("actionId")
+                    value = product.get("value")
+                    if actionId in self._actions and isinstance(value, dict):
+                        self._actions[actionId]._update_params(value)
+                        continue
 
-        return self._available
+                    _LOGGER.warning(
+                        "Unknown actionId %s in productData for %s (%s)",
+                        actionId,
+                        self,
+                        self._id,
+                    )
+                    self._unknownProducts[actionId] = product
+
+            return refresh_succeeded
+        finally:
+            self._available = refresh_succeeded
 
     def hasAction(
         self,
